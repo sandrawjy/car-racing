@@ -293,6 +293,15 @@ window.KartPhysics = (() => {
         }
       }
 
+      // Check Track Obstacles
+      if (this.track.obstacles) {
+        for (const obs of this.track.obstacles) {
+          if (this.pos.distanceTo(obs.pos) < obs.radius) {
+            this.triggerSpinout();
+          }
+        }
+      }
+
       // Check Item Trigger
       if (input.useItemJustPressed && this.item && this.itemRouletteTimer <= 0) {
         const usedItem = this.item;

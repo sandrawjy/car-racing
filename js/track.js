@@ -233,8 +233,28 @@ window.TrackSystem = (() => {
     startGantry.add(lineStrip);
     group.add(startGantry);
 
-    // 5. Turbo Pads
+    // 5. Turbo Pads (with forward chevron arrows)
     const turboPads = [];
+    const arrowCanvas = document.createElement('canvas');
+    arrowCanvas.width = 128;
+    arrowCanvas.height = 192;
+    const actx = arrowCanvas.getContext('2d');
+    actx.fillStyle = '#064e3b';
+    actx.fillRect(0, 0, 128, 192);
+    actx.strokeStyle = '#00ff99';
+    actx.lineWidth = 18;
+    actx.lineCap = 'round';
+    actx.lineJoin = 'round';
+    // Chevrons pointing DOWN on canvas (y increases -> UV v=0 -> local -Y -> after rotX(-PI/2) points +Z forward!)
+    [24, 84, 144].forEach((cy) => {
+      actx.beginPath();
+      actx.moveTo(22, cy);
+      actx.lineTo(64, cy + 34);
+      actx.lineTo(106, cy);
+      actx.stroke();
+    });
+    const arrowTex = new THREE.CanvasTexture(arrowCanvas);
+
     trackDef.turboPads.forEach((tVal) => {
       const idx = Math.floor(tVal * SAMPLES) % SAMPLES;
       const f = frames[idx];
@@ -243,47 +263,141 @@ window.TrackSystem = (() => {
       padGroup.position.y += 0.08;
       padGroup.rotation.y = Math.atan2(f.flatTan.x, f.flatTan.z);
 
-      const padMat = new THREE.MeshBasicMaterial({ color: 0x00ff99, side: THREE.DoubleSide });
-      const pad = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 7.0), padMat);
+      const padMat = new THREE.MeshBasicMaterial({ map: arrowTex, side: THREE.DoubleSide });
+      const pad = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 7.2), padMat);
       pad.rotation.x = -Math.PI / 2;
       padGroup.add(pad);
 
       const glow = new THREE.Mesh(
-        new THREE.PlaneGeometry(3.4, 5.6),
-        new THREE.MeshBasicMaterial({ color: 0x00e5ff, side: THREE.DoubleSide })
+        new THREE.PlaneGeometry(4.9, 7.5),
+        new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.35, side: THREE.DoubleSide })
       );
       glow.rotation.x = -Math.PI / 2;
-      glow.position.y = 0.02;
+      glow.position.y = -0.01;
       padGroup.add(glow);
 
       group.add(padGroup);
       turboPads.push({ pos: f.point.clone(), t: tVal, radius: 4.5, mesh: glow });
     });
 
-    // 6. Jump Ramps
+    // 6. Jump Ramps (true 3D wedge mesh, always slopes UP along track forward +Z)
     const ramps = [];
+    function createWedgeGeometry(width, height, length) {
+      const hw = width * 0.5;
+      const hl = length * 0.5;
+      // 6 vertices of a triangular prism wedge:
+      // Back bottom (-hl, 0), Front bottom (+hl, 0), Front top (+hl, height)
+      const verts = new Float32Array([
+        // Slope face
+        -hw, 0.04, -hl,   hw, 0.04, -hl,   hw, height, hl,
+        -hw, 0.04, -hl,   hw, height, hl, -hw, height, hl,
+        // Front vertical lip
+        -hw, 0.04, hl,    hw, 0.04, hl,    hw, height, hl,
+        -hw, 0.04, hl,    hw, height, hl, -hw, height, hl,
+        // Left side triangle
+        -hw, 0.04, -hl,  -hw, height, hl, -hw, 0.04, hl,
+        // Right side triangle
+         hw, 0.04, -hl,   hw, 0.04, hl,   hw, height, hl
+      ]);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    const sharedWedgeGeo = createWedgeGeometry(6.8, 1.75, 8.0);
+    const rampMat = new THREE.MeshStandardMaterial({
+      color: 0xff7a18,
+      roughness: 0.35,
+      emissive: 0xff4500,
+      emissiveIntensity: 0.35,
+      side: THREE.DoubleSide
+    });
+    const rampStripeMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, side: THREE.DoubleSide });
+
     trackDef.ramps.forEach((tVal) => {
       const idx = Math.floor(tVal * SAMPLES) % SAMPLES;
       const f = frames[idx];
-      const rampGeo = new THREE.BoxGeometry(6.8, 1.35, 8.2);
-      const rampMat = new THREE.MeshStandardMaterial({
-        color: 0xff7a18,
-        roughness: 0.4,
-        emissive: 0xff4500,
-        emissiveIntensity: 0.25
-      });
-      const rampMesh = new THREE.Mesh(rampGeo, rampMat);
-      rampMesh.position.copy(f.point);
-      rampMesh.position.y += 0.35;
-      rampMesh.rotation.y = Math.atan2(f.flatTan.x, f.flatTan.z);
-      rampMesh.rotation.x = -0.18;
-      group.add(rampMesh);
+      const rampGroup = new THREE.Group();
+      rampGroup.position.copy(f.point);
+      rampGroup.rotation.y = Math.atan2(f.flatTan.x, f.flatTan.z);
+
+      const rampMesh = new THREE.Mesh(sharedWedgeGeo, rampMat);
+      rampGroup.add(rampMesh);
+
+      // Glowing yellow launch strip at top edge (+Z)
+      const lip = new THREE.Mesh(new THREE.BoxGeometry(6.9, 0.16, 0.55), rampStripeMat);
+      lip.position.set(0, 1.72, 3.75);
+      rampGroup.add(lip);
+
+      group.add(rampGroup);
 
       ramps.push({
         pos: f.point.clone(),
         tan: f.flatTan.clone(),
         radius: 4.6
       });
+    });
+
+    // 6b. Track Obstacles (themed upright hazards on lane sides/corners to dodge)
+    const obstacles = [];
+    [0.27, 0.49, 0.69, 0.84].forEach((tVal, oIdx) => {
+      const idx = Math.floor(tVal * SAMPLES) % SAMPLES;
+      const f = frames[idx];
+      const lat = (oIdx % 2 === 0 ? -1 : 1) * (halfW * 0.45);
+      const pos = f.point.clone().addScaledVector(f.right, lat);
+
+      const obsGroup = new THREE.Group();
+      obsGroup.position.copy(pos);
+
+      if (trackDef.propType === 'beach') {
+        // Upright striped wooden hazard barrel
+        const barrel = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.95, 1.0, 2.0, 12),
+          new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.7 })
+        );
+        barrel.position.y = 1.0;
+        barrel.castShadow = true;
+        obsGroup.add(barrel);
+        const band = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.02, 1.02, 0.45, 12),
+          new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x991b1b, emissiveIntensity: 0.35 })
+        );
+        band.position.y = 1.05;
+        obsGroup.add(band);
+      } else if (trackDef.propType === 'lava') {
+        // Glowing magma boulder
+        const boulder = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(1.15, 0),
+          new THREE.MeshStandardMaterial({ color: 0x291512, emissive: 0xff4500, emissiveIntensity: 0.45, roughness: 0.7 })
+        );
+        boulder.position.y = 1.05;
+        boulder.castShadow = true;
+        obsGroup.add(boulder);
+      } else if (trackDef.propType === 'snow') {
+        // Cute Snowman obstacle (upright!)
+        const bot = new THREE.Mesh(new THREE.SphereGeometry(0.95, 10, 8), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+        bot.position.y = 0.85;
+        obsGroup.add(bot);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.62, 10, 8), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+        head.position.y = 2.1;
+        obsGroup.add(head);
+        const nose = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.5, 7), new THREE.MeshStandardMaterial({ color: 0xf97316 }));
+        nose.rotation.x = Math.PI / 2;
+        nose.position.set(0, 2.1, 0.7);
+        obsGroup.add(nose);
+      } else {
+        // Neon laser pylon
+        const pylon = new THREE.Mesh(
+          new THREE.ConeGeometry(0.85, 2.6, 8),
+          new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xe11d48, emissiveIntensity: 0.65, roughness: 0.3 })
+        );
+        pylon.position.y = 1.3;
+        obsGroup.add(pylon);
+      }
+
+      group.add(obsGroup);
+      obstacles.push({ pos, radius: 1.85, mesh: obsGroup });
     });
 
     // 7. Item Boxes (rows of 3 across track at 5 points)
@@ -346,7 +460,18 @@ window.TrackSystem = (() => {
       if (!tooClose) {
         const prop = Models.createPropMesh(trackDef.propType, i);
         prop.position.copy(pos);
-        prop.position.y = Math.max(pos.y - 1.0, -2.0);
+        // Place scenery firmly at water/ground base or on a solid pedestal mound
+        const baseY = Math.max(pos.y - 0.5, -2.0);
+        prop.position.y = baseY;
+        if (baseY > -1.8) {
+          const moundH = baseY + 3.0;
+          const mound = new THREE.Mesh(
+            new THREE.CylinderGeometry(3.2, 4.6, moundH, 8),
+            new THREE.MeshStandardMaterial({ color: trackDef.groundColor, roughness: 0.9 })
+          );
+          mound.position.y = -moundH * 0.5;
+          prop.add(mound);
+        }
         prop.rotation.y = (i * 1.37) % (Math.PI * 2);
         group.add(prop);
       }
@@ -423,6 +548,7 @@ window.TrackSystem = (() => {
       totalLength,
       turboPads,
       ramps,
+      obstacles,
       itemBoxes,
       wumpas,
       getTrackInfo

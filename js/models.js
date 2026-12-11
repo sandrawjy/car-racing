@@ -510,14 +510,17 @@ window.Models = (() => {
         const top = new THREE.Group();
         top.position.set(0.75, 8.6, 0);
         for (let a = 0; a < 6; a++) {
+          const frondPivot = new THREE.Group();
+          frondPivot.rotation.y = (a / 6) * Math.PI * 2;
           const frond = new THREE.Mesh(
-            new THREE.ConeGeometry(0.7, 3.6, 5),
+            new THREE.ConeGeometry(0.65, 3.6, 5),
             stdMat(0x16a34a, 0.65, 0.05)
           );
-          frond.rotation.z = Math.PI / 2 + 0.35;
-          frond.rotation.y = (a / 6) * Math.PI * 2;
-          frond.position.set(Math.cos((a / 6) * Math.PI * 2) * 1.4, -0.2, Math.sin((a / 6) * Math.PI * 2) * 1.4);
-          top.add(frond);
+          // Cone tip (+Y) rotates to +Z (outward) and droops slightly downward
+          frond.rotation.x = Math.PI / 2 + 0.35;
+          frond.position.set(0, -0.25, 1.75);
+          frondPivot.add(frond);
+          top.add(frondPivot);
         }
         g.add(top);
       } else {
@@ -554,12 +557,13 @@ window.Models = (() => {
         crystal.position.set(1.2, 1.5, 0.6);
         g.add(crystal);
       } else {
-        // Giant Dino Rib Bone
+        // Giant Dino Rib Bone (centered arch with both ends grounded)
         const bone = new THREE.Mesh(
           new THREE.TorusGeometry(3.8, 0.42, 7, 12, Math.PI * 0.72),
           stdMat(0xe7e5e4, 0.75, 0.05)
         );
-        bone.position.y = 0.5;
+        bone.rotation.z = 0.44;
+        bone.position.y = -1.1;
         bone.castShadow = true;
         g.add(bone);
       }
