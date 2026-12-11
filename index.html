@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>WUMPA TURBO RUSH — 3D Arcade Kart Racing</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script defer src="vendor/three.min.js"></script>
+  <script defer src="js/data.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/models.js"></script>
+  <script defer src="js/track.js"></script>
+  <script defer src="js/physics.js"></script>
+  <script defer src="js/game.js"></script>
+</head>
+<body>
+  <!-- Main 3D WebGL Canvas (used for both Garage Preview & Race) -->
+  <canvas id="game-canvas"></canvas>
+  <!-- 2D Speed Lines & Particle Overlay -->
+  <canvas id="fx-canvas"></canvas>
+
+  <!-- ==================== MENU / GARAGE SCREEN ==================== -->
+  <div id="menu-screen" class="overlay-screen active">
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-badge">WUMPA</div>
+        <div>
+          <h1>TURBO RUSH</h1>
+          <p class="subtitle">3D Arcade Kart Championship</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <div class="mode-toggle" role="group" aria-label="Mode Balapan">
+          <button class="mode-btn active" data-mode="race">🏆 Grand Prix (6 Kart)</button>
+          <button class="mode-btn" data-mode="timetrial">⏱️ Time Trial</button>
+        </div>
+        <button id="btn-how-to" class="icon-btn" title="Cara Bermain">❓ Panduan</button>
+        <button id="btn-audio-menu" class="icon-btn" title="Suara">🔊 Suara: ON</button>
+      </div>
+    </header>
+
+    <main class="garage-layout">
+      <!-- Left Panel: Character & Kart Selection -->
+      <section class="panel left-panel">
+        <div class="panel-tabs">
+          <button class="tab-btn active" data-tab="characters">🦊 Pembalap (5)</button>
+          <button class="tab-btn" data-tab="karts">🏎️ Mobil Kart (4)</button>
+        </div>
+
+        <div id="tab-characters" class="tab-content active">
+          <div id="character-grid" class="card-grid"></div>
+        </div>
+
+        <div id="tab-karts" class="tab-content">
+          <div id="kart-grid" class="card-grid"></div>
+        </div>
+
+        <!-- Combined Stats -->
+        <div class="stats-box">
+          <div class="stats-header">
+            <span id="combo-name">Bandi + Bandicoot Buggy</span>
+            <span id="combo-perk" class="perk-pill">+5% Drift Charge</span>
+          </div>
+          <div class="stat-rows">
+            <div class="stat-row">
+              <span>Kecepatan</span>
+              <div class="stat-bar"><div id="stat-speed" class="stat-fill speed"></div></div>
+            </div>
+            <div class="stat-row">
+              <span>Akselerasi</span>
+              <div class="stat-bar"><div id="stat-accel" class="stat-fill accel"></div></div>
+            </div>
+            <div class="stat-row">
+              <span>Handling</span>
+              <div class="stat-bar"><div id="stat-handling" class="stat-fill handling"></div></div>
+            </div>
+            <div class="stat-row">
+              <span>Drift Turbo</span>
+              <div class="stat-bar"><div id="stat-drift" class="stat-fill drift"></div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Center: 3D Preview Stage Info -->
+      <section class="center-stage">
+        <div class="stage-hint">🖱️ Geser untuk memutar model 3D • Pilih kombinasi favoritmu!</div>
+        <div class="selected-banner">
+          <div id="selected-char-desc" class="char-quote"></div>
+        </div>
+      </section>
+
+      <!-- Right Panel: Track / Map Selection -->
+      <section class="panel right-panel">
+        <div class="panel-title">🗺️ Pilih Sirkuit Balapan (4 Map)</div>
+        <div id="track-list" class="track-list"></div>
+
+        <div class="difficulty-row">
+          <label for="ai-difficulty">Tingkat AI:</label>
+          <select id="ai-difficulty">
+            <option value="easy">Santai (Easy)</option>
+            <option value="normal" selected>Kompetitif (Normal)</option>
+            <option value="hard">Gila Turbo (Hard)</option>
+          </select>
+        </div>
+
+        <button id="btn-start-race" class="cta-race-btn">
+          <span>🏁 MULAI BALAPAN!</span>
+          <small>3 Lap • Drift & Turbo Aktif</small>
+        </button>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== IN-GAME HUD ==================== -->
+  <div id="hud-screen" class="hud-screen hidden">
+    <!-- Top Left: Position & Lap -->
+    <div class="hud-top-left">
+      <div class="pos-badge">
+        <span id="hud-pos-num">1</span><span id="hud-pos-suffix">st</span>
+        <small id="hud-pos-total">/ 6</small>
+      </div>
+      <div class="lap-box">
+        <div class="hud-label">LAP</div>
+        <div id="hud-lap" class="hud-value">1 / 3</div>
+      </div>
+      <div class="time-box">
+        <div class="hud-label">WAKTU</div>
+        <div id="hud-timer" class="hud-value mono">00:00.00</div>
+        <div id="hud-best-lap" class="hud-sub mono">Best: --:--.--</div>
+      </div>
+    </div>
+
+    <!-- Top Center: Item Roulette & Event Banner -->
+    <div class="hud-top-center">
+      <div class="item-frame" id="hud-item-frame">
+        <div id="hud-item-icon" class="item-icon">—</div>
+        <div id="hud-item-name" class="item-name">KOSONG</div>
+        <div class="item-hint">[F / Ctrl] Pakai</div>
+      </div>
+      <div id="hud-juiced-badge" class="juiced-badge hidden">⚡ JUICED UP!</div>
+      <div id="hud-toast" class="hud-toast hidden"></div>
+    </div>
+
+    <!-- Top Right: Controls & Minimap -->
+    <div class="hud-top-right">
+      <div class="hud-btns">
+        <button id="btn-cam" class="hud-mini-btn" title="Ganti Kamera (C)">🎥</button>
+        <button id="btn-audio-hud" class="hud-mini-btn" title="Suara">🔊</button>
+        <button id="btn-pause" class="hud-mini-btn" title="Jeda (Esc)">⏸️</button>
+      </div>
+      <div class="minimap-wrap">
+        <canvas id="minimap-canvas" width="160" height="160"></canvas>
+        <div id="hud-track-name" class="minimap-label">N. Sanity Beach</div>
+      </div>
+    </div>
+
+    <!-- Countdown Overlay -->
+    <div id="countdown-overlay" class="countdown hidden">3</div>
+
+    <!-- Bottom Left: Wumpa Counter & Drift Boost Guide -->
+    <div class="hud-bottom-left">
+      <div class="wumpa-box">
+        <span class="wumpa-icon">🥭</span>
+        <div>
+          <div class="hud-label">BUAH WUMPA</div>
+          <div class="wumpa-count"><span id="hud-wumpa">0</span><small>/10</small></div>
+        </div>
+      </div>
+      <div class="drift-meter-wrap" id="drift-meter-wrap">
+        <div class="drift-label">DRIFT BOOST <span id="drift-chain-label"></span></div>
+        <div class="drift-bar-bg">
+          <div id="drift-bar-fill" class="drift-bar-fill"></div>
+          <div class="drift-sweet-zone"></div>
+        </div>
+        <div class="drift-tip">Tekan [E / Shift] saat di zona hijau-merah!</div>
+      </div>
+    </div>
+
+    <!-- Bottom Right: Speedometer & Turbo Gauge -->
+    <div class="hud-bottom-right">
+      <div class="speedo-card">
+        <div class="speed-num" id="hud-speed">0</div>
+        <div class="speed-unit">KM/H</div>
+        <div class="turbo-bar-bg">
+          <div id="hud-turbo-bar" class="turbo-bar-fill"></div>
+        </div>
+        <div id="hud-boost-tag" class="boost-tag hidden">🔥 TURBO!</div>
+      </div>
+    </div>
+
+    <!-- Touch Controls (visible on touch devices or toggled) -->
+    <div id="touch-controls" class="touch-controls hidden">
+      <div class="touch-left">
+        <button class="touch-btn" id="tc-left">◀</button>
+        <button class="touch-btn" id="tc-right">▶</button>
+      </div>
+      <div class="touch-right">
+        <button class="touch-btn item-tc" id="tc-item">🎁</button>
+        <button class="touch-btn drift-tc" id="tc-drift">DRIFT</button>
+        <button class="touch-btn boost-tc" id="tc-boost">BOOST</button>
+        <button class="touch-btn gas-tc" id="tc-gas">GAS</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PAUSE MODAL ==================== -->
+  <div id="pause-modal" class="modal hidden">
+    <div class="modal-card">
+      <h2>⏸️ BALAPAN DIJEDA</h2>
+      <p id="pause-track-info"></p>
+      <div class="modal-actions">
+        <button id="btn-resume" class="cta-race-btn">▶️ Lanjutkan</button>
+        <button id="btn-restart" class="secondary-btn">🔄 Ulangi Balapan</button>
+        <button id="btn-quit" class="danger-btn">🏠 Kembali ke Garasi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== FINISH / PODIUM MODAL ==================== -->
+  <div id="finish-modal" class="modal hidden">
+    <div class="modal-card finish-card">
+      <div id="finish-trophy" class="finish-trophy">🏆</div>
+      <h2 id="finish-title">JUARA 1!</h2>
+      <p id="finish-subtitle">N. Sanity Beach • 3 Lap</p>
+
+      <div id="finish-stats" class="finish-stats"></div>
+      <div id="finish-standings" class="standings-list"></div>
+
+      <div class="modal-actions horizontal">
+        <button id="btn-race-again" class="cta-race-btn">🔄 Balap Lagi</button>
+        <button id="btn-back-garage" class="secondary-btn">🏎️ Pilih Map / Mobil Lain</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== HOW TO PLAY MODAL ==================== -->
+  <div id="howto-modal" class="modal hidden">
+    <div class="modal-card wide-card">
+      <h2>🎮 PANDUAN BERMAIN & FITUR CTR</h2>
+      <div class="howto-grid">
+        <div class="howto-item">
+          <h4>⌨️ Kontrol Mengemudi</h4>
+          <ul>
+            <li><b>W / Panah Atas</b> : Gas</li>
+            <li><b>S / Panah Bawah</b> : Rem / Mundur</li>
+            <li><b>A D / Panah Kiri-Kanan</b> : Belok</li>
+            <li><b>Space</b> : Lompat & <b>Power Slide (Drift)</b></li>
+            <li><b>E / Shift</b> : Picu <b>Turbo Boost</b> saat Drift!</li>
+            <li><b>F / Ctrl</b> : Gunakan Senjata / Item</li>
+            <li><b>R</b> : Kembali ke lintasan | <b>C</b> : Kamera</li>
+          </ul>
+        </div>
+        <div class="howto-item">
+          <h4>🔥 Sistem Drift 3-Boost ala CTR</h4>
+          <p>Tahan <b>Space</b> sambil berbelok untuk nge-drift! Perhatikan bar <b>Drift Boost</b> di kiri bawah. Saat jarum masuk zona <b>Hijau/Merah</b>, tekan <b>E</b> atau <b>Shift</b> untuk meledakkan turbo! Bisa dilakukan hingga <b>3x beruntun</b> dalam satu tikungan!</p>
+        </div>
+        <div class="howto-item">
+          <h4>🥭 Buah Wumpa (Juiced Up!)</h4>
+          <p>Kumpulkan hingga <b>10 Buah Wumpa</b> di lintasan untuk menaikkan Top Speed dan membuat semua item menjadi versi <b>SUPER (Juiced Up)</b>!</p>
+        </div>
+        <div class="howto-item">
+          <h4>🎁 Item & Power-Up</h4>
+          <p>🚀 <b>Rudal Pencari</b> • ⚡ <b>Nitro Turbo</b> • 💣 <b>Peti TNT</b> • 🎭 <b>Topeng Pelindung</b> • 🌩️ <b>Gelombang Petir</b></p>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-close-howto" class="cta-race-btn">Siap Balapan!</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
