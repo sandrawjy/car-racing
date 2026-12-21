@@ -266,6 +266,43 @@ window.GAME_DATA = {
       ],
       turboPads: [0.08, 0.28, 0.52, 0.76, 0.92],
       ramps: [0.19, 0.65]
+    },
+    {
+      id: 'galaxy',
+      name: 'Milky Way Speedway',
+      subtitle: 'Lintasan Galaksi, Nebula & Planet Cincin',
+      difficulty: 'Ekstrem',
+      themeColor: '#a855f7',
+      skyTop: '#030112',
+      skyBottom: '#160b3b',
+      fogColor: '#0e072b',
+      groundColor: '#130b33',
+      waterColor: '#050214',
+      roadColor: '#251a54',
+      roadLineColor: '#f472b6',
+      kerbA: '#facc15',
+      kerbB: '#a855f7',
+      railColor: '#38bdf8',
+      roadWidth: 16.5,
+      grip: 0.96,
+      offroadSlowdown: 0.62,
+      laps: 3,
+      propType: 'galaxy',
+      points: [
+        [0, 1.5, 0],
+        [62, 3.0, 4],
+        [124, 9.0, -24],
+        [145, 16.0, -86],
+        [104, 11.5, -142],
+        [44, 5.5, -124],
+        [4, 10.0, -158],
+        [-64, 15.5, -146],
+        [-118, 9.0, -104],
+        [-134, 4.0, -40],
+        [-78, 1.5, -8]
+      ],
+      turboPads: [0.10, 0.34, 0.60, 0.88],
+      ramps: [0.22, 0.50, 0.78]
     }
   ],
 

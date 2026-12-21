@@ -386,6 +386,29 @@ window.TrackSystem = (() => {
         nose.rotation.x = Math.PI / 2;
         nose.position.set(0, 2.1, 0.7);
         obsGroup.add(nose);
+      } else if (trackDef.propType === 'galaxy') {
+        // Cosmic Star Mine / Floating Asteroid Hazard (upright!)
+        const pad = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.25, 1.4, 0.24, 12),
+          new THREE.MeshStandardMaterial({ color: 0x1e1b4b, emissive: 0x38bdf8, emissiveIntensity: 0.5 })
+        );
+        pad.position.y = 0.12;
+        obsGroup.add(pad);
+
+        const core = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(1.05, 0),
+          new THREE.MeshStandardMaterial({ color: 0x4c1d95, emissive: 0xd946ef, emissiveIntensity: 0.65, roughness: 0.4 })
+        );
+        core.position.y = 1.35;
+        obsGroup.add(core);
+
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(1.35, 0.12, 8, 18),
+          new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 0.85 })
+        );
+        ring.rotation.x = Math.PI / 2 - 0.3;
+        ring.position.y = 1.35;
+        obsGroup.add(ring);
       } else {
         // Neon laser pylon
         const pylon = new THREE.Mesh(
@@ -463,7 +486,7 @@ window.TrackSystem = (() => {
         // Place scenery firmly at water/ground base or on a solid pedestal mound
         const baseY = Math.max(pos.y - 0.5, -2.0);
         prop.position.y = baseY;
-        if (baseY > -1.8) {
+        if (baseY > -1.8 && trackDef.propType !== 'galaxy') {
           const moundH = baseY + 3.0;
           const mound = new THREE.Mesh(
             new THREE.CylinderGeometry(3.2, 4.6, moundH, 8),
@@ -475,6 +498,110 @@ window.TrackSystem = (() => {
         prop.rotation.y = (i * 1.37) % (Math.PI * 2);
         group.add(prop);
       }
+    }
+
+    // 10. Milky Way / Galaxy Skybox: Starfield, Milky Way Band & Giant Ringed Planets
+    const galaxySpinners = [];
+    if (trackDef.propType === 'galaxy') {
+      const starCount = 1600;
+      const starPos = new Float32Array(starCount * 3);
+      const starCol = new Float32Array(starCount * 3);
+      const palette = [
+        new THREE.Color(0xffffff),
+        new THREE.Color(0x93c5fd),
+        new THREE.Color(0xfde047),
+        new THREE.Color(0xf472b6),
+        new THREE.Color(0xc084fc)
+      ];
+
+      for (let s = 0; s < starCount; s++) {
+        let sx, sy, sz;
+        if (s < 1000) {
+          // Full sky dome stars
+          const theta = Math.random() * Math.PI * 2;
+          const phi = Math.acos(Math.random() * 0.92 + 0.05);
+          const rad = 260 + Math.random() * 220;
+          sx = rad * Math.sin(phi) * Math.cos(theta);
+          sy = rad * Math.cos(phi) - 20;
+          sz = rad * Math.sin(phi) * Math.sin(theta);
+        } else {
+          // Dense diagonal Milky Way band across the sky
+          const tBand = Math.random() * Math.PI * 2;
+          const spread = (Math.random() - 0.5) * 38;
+          const rad = 320 + Math.random() * 60;
+          sx = Math.cos(tBand) * rad;
+          sy = Math.sin(tBand) * rad * 0.55 + spread + 60;
+          sz = Math.sin(tBand) * rad * 0.85 - 70;
+        }
+        starPos[s * 3] = sx;
+        starPos[s * 3 + 1] = sy;
+        starPos[s * 3 + 2] = sz;
+
+        const c = palette[s % palette.length];
+        starCol[s * 3] = c.r;
+        starCol[s * 3 + 1] = c.g;
+        starCol[s * 3 + 2] = c.b;
+      }
+
+      const starGeo = new THREE.BufferGeometry();
+      starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+      starGeo.setAttribute('color', new THREE.BufferAttribute(starCol, 3));
+      const starMat = new THREE.PointsMaterial({
+        size: 3.0,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.95,
+        fog: false
+      });
+      group.add(new THREE.Points(starGeo, starMat));
+
+      // Giant Saturn-like Ringed Planet in the sky
+      const giantPlanet = new THREE.Group();
+      giantPlanet.position.set(70, 95, -240);
+      const gSphere = new THREE.Mesh(
+        new THREE.SphereGeometry(28, 24, 20),
+        new THREE.MeshStandardMaterial({
+          color: 0x7c3aed,
+          emissive: 0x4c1d95,
+          emissiveIntensity: 0.65,
+          roughness: 0.5,
+          fog: false
+        })
+      );
+      giantPlanet.add(gSphere);
+
+      const gRing = new THREE.Mesh(
+        new THREE.TorusGeometry(48, 3.6, 8, 48),
+        new THREE.MeshBasicMaterial({ color: 0xf472b6, transparent: true, opacity: 0.85, fog: false })
+      );
+      gRing.rotation.x = Math.PI / 2 - 0.38;
+      gRing.rotation.y = 0.22;
+      giantPlanet.add(gRing);
+
+      const gRingOuter = new THREE.Mesh(
+        new THREE.TorusGeometry(58, 1.8, 8, 48),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.7, fog: false })
+      );
+      gRingOuter.rotation.x = Math.PI / 2 - 0.38;
+      gRingOuter.rotation.y = 0.22;
+      giantPlanet.add(gRingOuter);
+
+      group.add(giantPlanet);
+      galaxySpinners.push(giantPlanet);
+
+      // Glowing Nebula Moon on opposite horizon
+      const moon = new THREE.Mesh(
+        new THREE.SphereGeometry(18, 20, 16),
+        new THREE.MeshStandardMaterial({
+          color: 0xfde047,
+          emissive: 0xf59e0b,
+          emissiveIntensity: 0.8,
+          roughness: 0.4,
+          fog: false
+        })
+      );
+      moon.position.set(-165, 76, -180);
+      group.add(moon);
     }
 
     scene.add(group);
@@ -549,6 +676,7 @@ window.TrackSystem = (() => {
       turboPads,
       ramps,
       obstacles,
+      galaxySpinners,
       itemBoxes,
       wumpas,
       getTrackInfo

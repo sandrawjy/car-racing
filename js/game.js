@@ -783,6 +783,12 @@
       p.mesh.scale.set(pulse, pulse, 1);
     });
 
+    if (currentTrack.galaxySpinners) {
+      currentTrack.galaxySpinners.forEach((gs) => {
+        gs.rotation.y += dt * 0.08;
+      });
+    }
+
     // Countdown handling
     if (screenState === 'countdown') {
       countdownTimer -= dt;

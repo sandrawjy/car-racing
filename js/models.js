@@ -591,6 +591,60 @@ window.Models = (() => {
           g.add(cone);
         }
       }
+    } else if (type === 'galaxy') {
+      if (idx % 3 === 0) {
+        // Floating Mini Ringed Planet
+        const planetColors = [0x38bdf8, 0xf472b6, 0xfacc15, 0xa855f7];
+        const pCol = planetColors[idx % planetColors.length];
+        const planet = new THREE.Mesh(
+          new THREE.SphereGeometry(2.1, 14, 12),
+          stdMat(pCol, 0.4, 0.2, pCol, 0.35)
+        );
+        planet.position.y = 6.2;
+        g.add(planet);
+
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(3.5, 0.22, 6, 24),
+          stdMat(0xfde047, 0.3, 0.4, 0xf59e0b, 0.55)
+        );
+        ring.position.y = 6.2;
+        ring.rotation.x = Math.PI / 2 - 0.35;
+        ring.rotation.y = 0.25;
+        g.add(ring);
+      } else if (idx % 3 === 1) {
+        // Cosmic Nebula Crystal Spire
+        const crystalCol = idx % 2 === 0 ? 0xe879f9 : 0x22d3ee;
+        const crystal = new THREE.Mesh(
+          new THREE.OctahedronGeometry(1.8, 0),
+          stdMat(crystalCol, 0.2, 0.4, crystalCol, 0.85)
+        );
+        crystal.scale.set(0.9, 2.2, 0.9);
+        crystal.position.y = 4.8;
+        g.add(crystal);
+
+        const baseRing = new THREE.Mesh(
+          new THREE.TorusGeometry(2.2, 0.16, 8, 20),
+          stdMat(0x38bdf8, 0.2, 0.5, 0x38bdf8, 0.8)
+        );
+        baseRing.rotation.x = Math.PI / 2;
+        baseRing.position.y = 1.4;
+        g.add(baseRing);
+      } else {
+        // Galactic Monolith with Hovering Star
+        const pillar = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.6, 1.1, 6.5, 6),
+          stdMat(0x1e1b4b, 0.3, 0.7)
+        );
+        pillar.position.y = 3.25;
+        g.add(pillar);
+
+        const star = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.95, 0),
+          stdMat(0xfacc15, 0.2, 0.3, 0xfde047, 1.1)
+        );
+        star.position.y = 7.6;
+        g.add(star);
+      }
     } else {
       // Neon Cyber Towers
       const h = 8 + (idx % 4) * 4;
